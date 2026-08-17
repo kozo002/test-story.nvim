@@ -1,0 +1,164 @@
+*test-story.txt*  Read a test file as a story, not as code.
+
+Author:   kozo yamagata
+License:  MIT
+Homepage: https://github.com/kozo002/test-story.nvim
+
+==============================================================================
+CONTENTS                                                  *test-story-contents*
+
+  1. Introduction ........................... |test-story-introduction|
+  2. Requirements ........................... |test-story-requirements|
+  3. Commands ............................... |test-story-commands|
+  4. Mappings ............................... |test-story-mappings|
+  5. Configuration .......................... |test-story-configuration|
+  6. Highlights ............................. |test-story-highlights|
+  7. Lua API ................................ |test-story-api|
+  8. Custom parsers ......................... |test-story-parsers|
+  9. Limitations ............................ |test-story-limitations|
+
+==============================================================================
+1. INTRODUCTION                                       *test-story-introduction*
+
+test-story.nvim statically analyses the test file in the current buffer with
+tree-sitter and renders its describe/context/it hierarchy as an outline in a
+floating window. No test is executed.
+
+RSpec (Ruby) and Vitest/Jest (JavaScript, TypeScript) are supported out of the
+box; other frameworks can be added with |test-story-parsers|.
+
+==============================================================================
+2. REQUIREMENTS                                       *test-story-requirements*
+
+- Neovim >= 0.10
+- A tree-sitter parser for each language you analyse, e.g. >
+
+    :TSInstall ruby typescript javascript tsx
+<
+==============================================================================
+3. COMMANDS                                               *test-story-commands*
+
+                                                                  *:TestStory*
+:TestStory              Parse the current buffer and open the story window.
+
+                                                            *:TestStoryToggle*
+:TestStoryToggle        Open the story window, or close it if it is open.
+
+                                                             *:TestStoryClose*
+:TestStoryClose         Close the story window.
+
+==============================================================================
+4. MAPPINGS                                               *test-story-mappings*
+
+These are buffer local to the story window and configurable through the
+`keymaps` option.
+
+  <CR>, o     Jump to the source location of the line under the cursor.
+              Closes the story window first unless `auto_close_on_jump` is
+              disabled.
+  R           Re-parse the source buffer and redraw.
+  q, <Esc>    Close the story window.
+
+==============================================================================
+5. CONFIGURATION                                     *test-story-configuration*
+
+                                                        *test-story.setup()*
+Calling setup() is optional. >lua
+
+    require("test-story").setup({
+      window = {
+        width = 0.6,        -- ratio of 'columns', or absolute count if > 1
+        height = 0.7,       -- ratio of 'lines', or absolute count if > 1
+        min_width = 40,
+        max_width = 120,
+        border = "rounded",
+        title = " Test Story ",
+        title_pos = "center",
+        winblend = 0,
+      },
+      icons = {
+        group = "▾",
+        example = "•",
+        pending = "○",
+      },
+      indent = "  ",
+      show_source_path = true,
+      auto_close_on_jump = true,
+      keymaps = {
+        close = { "q", "<Esc>" },
+        jump = { "<CR>", "o" },
+        refresh = { "R" },
+      },
+    })
+<
+Keymap lists are replaced, not merged, so setting `close = { "<C-c>" }` removes
+the defaults for that action. A bare string is accepted as a single mapping.
+
+==============================================================================
+6. HIGHLIGHTS                                           *test-story-highlights*
+
+All groups are defined with `default = true`.
+
+  TestStoryPath           linked to Comment
+  TestStoryGroup          linked to Title
+  TestStoryGroupIcon      linked to Delimiter
+  TestStoryExample        linked to Normal
+  TestStoryExampleIcon    linked to DiagnosticOk
+  TestStoryPending        linked to Comment
+  TestStoryPendingIcon    linked to DiagnosticWarn
+  TestStoryCount          linked to Comment
+
+==============================================================================
+7. LUA API                                                     *test-story-api*
+
+require("test-story").setup({opts})                     *test-story.setup()*
+    Merge {opts} into the configuration and define the highlight groups.
+
+require("test-story").open({bufnr})                      *test-story.open()*
+    Parse {bufnr} (default: current buffer) and open the story window.
+
+require("test-story").toggle()                         *test-story.toggle()*
+require("test-story").close()                           *test-story.close()*
+require("test-story").refresh()                       *test-story.refresh()*
+
+require("test-story").parse({bufnr})                    *test-story.parse()*
+    Return the story tree for {bufnr} without rendering it, as
+    `root, err`. Useful for building your own UI.
+
+==============================================================================
+8. CUSTOM PARSERS                                          *test-story-parsers*
+
+A parser is a table with `name`, `filetypes` and `parse(bufnr)`, where `parse`
+returns a root node or `nil, err`. Build the root with
+`require("test-story.core.node").build_tree(nodes)`, which nests a flat list by
+source range containment. >lua
+
+    require("test-story.parsers").register({
+      name = "gotest",
+      filetypes = { "go" },
+      parse = function(bufnr)
+        local node = require("test-story.core.node")
+        local nodes = {
+          node.new({
+            kind = "example",              -- "group" or "example"
+            keyword = "t.Run",
+            title = "returns an error",
+            pending = false,
+            range = { srow, scol, erow, ecol },  -- 0-indexed
+          }),
+        }
+        return node.build_tree(nodes)
+      end,
+    })
+<
+Registered parsers take priority over the built-ins.
+
+==============================================================================
+9. LIMITATIONS                                         *test-story-limitations*
+
+- Dynamically generated cases (`describe.each([...])(...)`, loops calling `it`)
+  are shown as written, not expanded per case.
+- Interpolated titles keep their interpolation syntax.
+- Only the current buffer is analysed.
+
+vim:tw=78:ts=8:noet:ft=help:norl:

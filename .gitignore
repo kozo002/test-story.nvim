@@ -1,0 +1,5 @@
+.tests/
+doc/tags
+*.log
+.DS_Store
+.luacheckcache
