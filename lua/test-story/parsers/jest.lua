@@ -116,8 +116,7 @@ function M.parse(bufnr)
   local nodes = {}
   for _, captures in ipairs(matches) do
     local keyword, modifiers = resolve_callee(captures.callee, bufnr)
-    local kind = keyword
-      and (GROUP_KEYWORDS[keyword] and "group" or (EXAMPLE_KEYWORDS[keyword] and "example" or nil))
+    local kind = keyword and (GROUP_KEYWORDS[keyword] and "group" or (EXAMPLE_KEYWORDS[keyword] and "example" or nil))
     if kind then
       local title, has_body = inspect_arguments(captures.args, bufnr)
       -- `test.todo("...")` has no callback, so a title alone is enough proof
